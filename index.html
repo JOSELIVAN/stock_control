@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <title>Estoque</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <h1>Estoque</h1>
+
+  <form id="form-produto">
+    <input id="nome" placeholder="Nome" required />
+    <input id="quantidade" placeholder="Quantidade" required />
+    <button type="submit">Salvar</button>
+    <button type="reset">Limpar</button>
+  </form>
+
+  <table border="1">
+    <thead>
+      <tr><th>Nome</th><th>Quantidade</th><th>Ações</th></tr>
+    </thead>
+    <tbody id="tabela-produtos"></tbody>
+  </table>
+
+  <script src="script.js"></script>
+</body>
+</html>
