@@ -1,89 +1,239 @@
-// Nova implementação: usa API REST no servidor em vez do localStorage
-
+// Configuração da aplicação
 const API_BASE = 'http://localhost:3000';
 
+// Estado da aplicação
+let indiceEditando = null;
+
+// Referências aos elementos DOM
+const elementos = {
+    form: null,
+    inputNome: null,
+    inputQuantidade: null,
+    tabelaProdutos: null,
+    formTitle: null
+};
+
+// Inicializar referências DOM
+function inicializarElementos() {
+    elementos.form = document.getElementById('form-produto');
+    elementos.inputNome = document.getElementById('nome');
+    elementos.inputQuantidade = document.getElementById('quantidade');
+    elementos.tabelaProdutos = document.getElementById('tabela-produtos');
+    elementos.formTitle = document.getElementById('form-title');
+}
+
+// Funções de API com tratamento de erros melhorado
 async function obterProdutos() {
-    const res = await fetch(`${API_BASE}/produtos`);
-    return await res.json();
+    try {
+        const res = await fetch(`${API_BASE}/produtos`);
+        if (!res.ok) {
+            throw new Error(`Erro HTTP: ${res.status}`);
+        }
+        return await res.json();
+    } catch (error) {
+        console.error('Erro ao obter produtos:', error);
+        mostrarMensagemErro('Erro ao carregar os produtos');
+        return [];
+    }
 }
 
 async function adicionarProduto(produto) {
-    await fetch(`${API_BASE}/produtos`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(produto)
-    });
+    try {
+        const res = await fetch(`${API_BASE}/produtos`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(produto)
+        });
+        
+        if (!res.ok) {
+            const errorData = await res.json();
+            throw new Error(errorData.error || 'Erro ao criar produto');
+        }
+        
+        return await res.json();
+    } catch (error) {
+        console.error('Erro ao adicionar produto:', error);
+        mostrarMensagemErro(error.message);
+        throw error;
+    }
 }
 
 async function removerProdutoAPI(id) {
-    await fetch(`${API_BASE}/produtos/${id}`, { method: 'DELETE' });
+    try {
+        const res = await fetch(`${API_BASE}/produtos/${id}`, { 
+            method: 'DELETE' 
+        });
+        
+        if (!res.ok) {
+            throw new Error('Erro ao excluir produto');
+        }
+        
+        return await res.json();
+    } catch (error) {
+        console.error('Erro ao excluir produto:', error);
+        mostrarMensagemErro('Erro ao excluir o produto');
+        throw error;
+    }
 }
 
 async function atualizarProduto(id, produto) {
-    await fetch(`${API_BASE}/produtos/${id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(produto)
-    });
+    try {
+        const res = await fetch(`${API_BASE}/produtos/${id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(produto)
+        });
+        
+        if (!res.ok) {
+            const errorData = await res.json();
+            throw new Error(errorData.error || 'Erro ao atualizar produto');
+        }
+        
+        return await res.json();
+    } catch (error) {
+        console.error('Erro ao atualizar produto:', error);
+        mostrarMensagemErro(error.message);
+        throw error;
+    }
 }
 
-// Variável para controlar edição (agora guarda 'id' do produto)
-let indiceEditando = null;
+// Funções de utilidade
+function mostrarMensagemErro(mensagem) {
+    // Alerta simples por enquanto, pode ser melhorado com toast notifications
+    alert(`Erro: ${mensagem}`);
+}
 
-// Nova função para editar um produto: preenche o formulário e marca o id atual
+function validarFormulario(nome, quantidade) {
+    if (!nome || nome.trim().length === 0) {
+        return { isValid: false, message: 'O nome é obrigatório' };
+    }
+    
+    if (!quantidade || isNaN(parseInt(quantidade)) || parseInt(quantidade) < 0) {
+        return { isValid: false, message: 'A quantidade deve ser um número válido maior ou igual a 0' };
+    }
+    
+    return { isValid: true };
+}
+
+function limparFormulario() {
+    elementos.form.reset();
+    indiceEditando = null;
+    elementos.formTitle.textContent = 'Adicionar Produto';
+    elementos.inputNome.focus();
+}
+
+// Funções principais
 async function editarProduto(id) {
-    const produtos = await obterProdutos();
-    const produto = produtos.find(p => p.id === id);
-    if (!produto) return;
-    document.getElementById('nome').value = produto.nome;
-    document.getElementById('quantidade').value = produto.quantidade;
-    indiceEditando = id;
-    document.getElementById('nome').focus();
+    try {
+        const produtos = await obterProdutos();
+        const produto = produtos.find(p => p.id === id);
+        
+        if (!produto) {
+            mostrarMensagemErro('Produto não encontrado');
+            return;
+        }
+        
+        elementos.inputNome.value = produto.nome;
+        elementos.inputQuantidade.value = produto.quantidade;
+        indiceEditando = id;
+        elementos.formTitle.textContent = 'Editar Produto';
+        elementos.inputNome.focus();
+    } catch (error) {
+        console.error('Erro ao editar produto:', error);
+    }
 }
 
 async function desenharTabela() {
-    const produtos = await obterProdutos();
-    const tbody = document.getElementById('tabela-produtos');
-    tbody.innerHTML = "";
-    produtos.forEach((produto) => {
-        const tr = document.createElement('tr');
-        tr.innerHTML = `
-            <td>${produto.nome}</td>
-            <td>${produto.quantidade}</td>
-            <td>
-                <button onclick="editarProduto(${produto.id})">Editar</button>
-                <button onclick="excluirProduto(${produto.id})">Excluir</button>
-            </td>
-        `;
-        tbody.appendChild(tr);
-    });
+    try {
+        const produtos = await obterProdutos();
+        elementos.tabelaProdutos.innerHTML = "";
+        
+        if (produtos.length === 0) {
+            elementos.tabelaProdutos.innerHTML = '<tr><td colspan="3" style="text-align: center; color: #666;">Nenhum produto cadastrado</td></tr>';
+            return;
+        }
+        
+        produtos.forEach((produto) => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td>${produto.nome}</td>
+                <td>${produto.quantidade}</td>
+                <td>
+                    <button onclick="editarProduto(${produto.id})" class="btn-edit">✏️ Editar</button>
+                    <button onclick="excluirProduto(${produto.id})" class="btn-delete">🗑️ Excluir</button>
+                </td>
+            `;
+            elementos.tabelaProdutos.appendChild(tr);
+        });
+    } catch (error) {
+        console.error('Erro ao desenhar tabela:', error);
+        elementos.tabelaProdutos.innerHTML = '<tr><td colspan="3" style="text-align: center; color: red;">Erro ao carregar produtos</td></tr>';
+    }
 }
 
 async function excluirProduto(id) {
-    await removerProdutoAPI(id);
-    // Se estava editando esse item, cancela edição
-    if (indiceEditando === id) {
-        indiceEditando = null;
-        document.getElementById('form-produto').reset();
+    if (!confirm('Tem certeza de que deseja excluir este produto?')) {
+        return;
     }
+    
+    try {
+        await removerProdutoAPI(id);
+        
+        // Se estava editando esse item, cancela edição
+        if (indiceEditando === id) {
+            limparFormulario();
+        }
+        
+        await desenharTabela();
+    } catch (error) {
+        console.error('Erro ao excluir produto:', error);
+    }
+}
+
+// Event Listeners e inicialização
+function inicializarEventListeners() {
+    elementos.form.addEventListener('submit', async function(e) {
+        e.preventDefault();
+        
+        const nome = elementos.inputNome.value.trim();
+        const quantidade = elementos.inputQuantidade.value.trim();
+        
+        // Validar formulário
+        const validation = validarFormulario(nome, quantidade);
+        if (!validation.isValid) {
+            mostrarMensagemErro(validation.message);
+            return;
+        }
+        
+        try {
+            const dadosProduto = { 
+                nome, 
+                quantidade: parseInt(quantidade) 
+            };
+            
+            if (indiceEditando !== null) {
+                // Atualizar produto existente
+                await atualizarProduto(indiceEditando, dadosProduto);
+            } else {
+                // Adicionar novo produto
+                await adicionarProduto(dadosProduto);
+            }
+            
+            await desenharTabela();
+            limparFormulario();
+        } catch (error) {
+            // O erro já é tratado nas funções de API
+            console.error('Erro no formulário:', error);
+        }
+    });
+}
+
+// Inicialização da aplicação
+async function inicializarApp() {
+    inicializarElementos();
+    inicializarEventListeners();
     await desenharTabela();
 }
 
-document.getElementById('form-produto').addEventListener('submit', async function(e) {
-    e.preventDefault();
-    const nome = document.getElementById('nome').value;
-    const quantidade = document.getElementById('quantidade').value;
-
-    if (indiceEditando !== null) {
-        // Atualiza produto existente via API
-        await atualizarProduto(indiceEditando, { nome, quantidade });
-        indiceEditando = null;
-    } else {
-        // Adiciona novo produto via API
-        await adicionarProduto({ nome, quantidade });
-    }
-
-    await desenharTabela();
-    this.reset();
-});
-window.onload = desenharTabela;
+// Iniciar quando a página carrega
+window.addEventListener('DOMContentLoaded', inicializarApp);
