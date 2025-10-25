@@ -1,8 +1,6 @@
 // Estado da aplicação
 let indiceEditando = null;
-
-// Configuración para detectar el modo
-const isElectronMode = typeof window.electronAPI !== 'undefined';
+let isElectronMode = false; // Se determinará dinámicamente
 const API_BASE = 'http://localhost:3000';
 
 // Referências aos elementos DOM
@@ -14,6 +12,34 @@ const elementos = {
     formTitle: null
 };
 
+// Detectar modo de ejecución
+function detectarModo() {
+    // Verificar múltiples condiciones para mayor robustez
+    const hasElectronAPI = typeof window.electronAPI !== 'undefined';
+    const hasElectronMethods = hasElectronAPI && 
+                              typeof window.electronAPI.getProdutos === 'function' &&
+                              typeof window.electronAPI.createProduto === 'function';
+    
+    // También verificar si estamos en un contexto de Electron
+    const isElectronContext = typeof window.require !== 'undefined' || 
+                             typeof window.electronAPI !== 'undefined' ||
+                             navigator.userAgent.includes('Electron');
+    
+    isElectronMode = hasElectronMethods;
+    
+    console.log('🔍 Detección de modo:');
+    console.log('  - hasElectronAPI:', hasElectronAPI);
+    console.log('  - hasElectronMethods:', hasElectronMethods);
+    console.log('  - isElectronContext:', isElectronContext);
+    console.log('  - Final mode:', isElectronMode ? 'Electron (Build)' : 'Desenvolvimento (Fetch)');
+    
+    if (isElectronContext && !hasElectronMethods) {
+        console.warn('⚠️ Detectado contexto Electron pero API no disponible. Puede ser un problema de preload.');
+    }
+    
+    return isElectronMode;
+}
+
 // Inicializar referências DOM
 function inicializarElementos() {
     elementos.form = document.getElementById('form-produto');
@@ -21,14 +47,44 @@ function inicializarElementos() {
     elementos.inputQuantidade = document.getElementById('quantidade');
     elementos.tabelaProdutos = document.getElementById('tabela-produtos');
     elementos.formTitle = document.getElementById('form-title');
+    
+    // Debug: verificar que los elementos existen y están habilitados
+    console.log('🔧 Elementos DOM encontrados:');
+    console.log('  - form:', !!elementos.form);
+    console.log('  - inputNome:', !!elementos.inputNome, elementos.inputNome?.disabled);
+    console.log('  - inputQuantidade:', !!elementos.inputQuantidade, elementos.inputQuantidade?.disabled);
+    console.log('  - tabelaProdutos:', !!elementos.tabelaProdutos);
+    console.log('  - formTitle:', !!elementos.formTitle);
+    
+    // Verificar si hay eventos que bloqueen la entrada
+    if (elementos.inputNome) {
+        elementos.inputNome.disabled = false;
+        elementos.inputNome.readOnly = false;
+        console.log('✅ Campo nome habilitado');
+    }
+    
+    if (elementos.inputQuantidade) {
+        elementos.inputQuantidade.disabled = false;
+        elementos.inputQuantidade.readOnly = false;
+        console.log('✅ Campo quantidade habilitado');
+    }
 }
 
 // Funções de API que funcionam en ambos modos
 async function obterProdutos() {
     try {
+        console.log('📊 Obtendo produtos - Modo:', isElectronMode ? 'Electron' : 'Fetch');
+        
         if (isElectronMode) {
             // Modo Electron (build)
-            const result = window.electronAPI.getProdutos();
+            if (!window.electronAPI || !window.electronAPI.getProdutos) {
+                throw new Error('API Electron não disponível. Verificar preload.js');
+            }
+            
+            console.log('🔧 Usando window.electronAPI.getProdutos()');
+            const result = await window.electronAPI.getProdutos(); // Ahora es async
+            console.log('📋 Resultado electron:', result);
+            
             if (result.success) {
                 return result.data;
             } else {
@@ -36,6 +92,7 @@ async function obterProdutos() {
             }
         } else {
             // Modo desarrollo (fetch)
+            console.log('🌐 Usando fetch para:', `${API_BASE}/produtos`);
             const res = await fetch(`${API_BASE}/produtos`);
             if (!res.ok) {
                 throw new Error(`Erro HTTP: ${res.status}`);
@@ -43,17 +100,27 @@ async function obterProdutos() {
             return await res.json();
         }
     } catch (error) {
-        console.error('Erro ao obter produtos:', error);
-        mostrarMensagemErro('Erro ao carregar os produtos');
+        console.error('❌ Erro ao obter produtos:', error);
+        mostrarMensagemErro('Erro ao carregar os produtos: ' + error.message);
         return [];
     }
 }
 
 async function adicionarProduto(produto) {
     try {
+        console.log('➕ Adicionando produto - Modo:', isElectronMode ? 'Electron' : 'Fetch');
+        console.log('📦 Dados do produto:', produto);
+        
         if (isElectronMode) {
             // Modo Electron (build)
-            const result = window.electronAPI.createProduto(produto);
+            if (!window.electronAPI || !window.electronAPI.createProduto) {
+                throw new Error('API Electron não disponível. Verificar preload.js');
+            }
+            
+            console.log('🔧 Usando window.electronAPI.createProduto()');
+            const result = await window.electronAPI.createProduto(produto); // Ahora es async
+            console.log('📋 Resultado electron:', result);
+            
             if (result.success) {
                 return result.data;
             } else {
@@ -61,6 +128,7 @@ async function adicionarProduto(produto) {
             }
         } else {
             // Modo desarrollo (fetch)
+            console.log('🌐 Usando fetch para:', `${API_BASE}/produtos`);
             const res = await fetch(`${API_BASE}/produtos`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -75,17 +143,27 @@ async function adicionarProduto(produto) {
             return await res.json();
         }
     } catch (error) {
-        console.error('Erro ao adicionar produto:', error);
-        mostrarMensagemErro(error.message);
+        console.error('❌ Erro ao adicionar produto:', error);
+        mostrarMensagemErro('Erro ao adicionar produto: ' + error.message);
         throw error;
     }
 }
 
 async function removerProdutoAPI(id) {
     try {
+        console.log('🗑️ Removendo produto - Modo:', isElectronMode ? 'Electron' : 'Fetch');
+        console.log('📦 ID:', id);
+        
         if (isElectronMode) {
             // Modo Electron (build)
-            const result = window.electronAPI.deleteProduto(id);
+            if (!window.electronAPI || !window.electronAPI.deleteProduto) {
+                throw new Error('API Electron não disponível. Verificar preload.js');
+            }
+            
+            console.log('🔧 Usando window.electronAPI.deleteProduto()');
+            const result = await window.electronAPI.deleteProduto(id); // Añadir await
+            console.log('📋 Resultado electron:', result);
+            
             if (result.success) {
                 return result.data;
             } else {
@@ -104,17 +182,27 @@ async function removerProdutoAPI(id) {
             return await res.json();
         }
     } catch (error) {
-        console.error('Erro ao excluir produto:', error);
-        mostrarMensagemErro('Erro ao excluir o produto');
+        console.error('❌ Erro ao excluir produto:', error);
+        mostrarMensagemErro('Erro ao excluir o produto: ' + error.message);
         throw error;
     }
 }
 
 async function atualizarProduto(id, produto) {
     try {
+        console.log('🔄 Atualizando produto - Modo:', isElectronMode ? 'Electron' : 'Fetch');
+        console.log('📦 ID:', id, 'Dados:', produto);
+        
         if (isElectronMode) {
             // Modo Electron (build)
-            const result = window.electronAPI.updateProduto(id, produto);
+            if (!window.electronAPI || !window.electronAPI.updateProduto) {
+                throw new Error('API Electron não disponível. Verificar preload.js');
+            }
+            
+            console.log('🔧 Usando window.electronAPI.updateProduto()');
+            const result = await window.electronAPI.updateProduto(id, produto); // Añadir await
+            console.log('📋 Resultado electron:', result);
+            
             if (result.success) {
                 return result.data;
             } else {
@@ -136,8 +224,8 @@ async function atualizarProduto(id, produto) {
             return await res.json();
         }
     } catch (error) {
-        console.error('Erro ao atualizar produto:', error);
-        mostrarMensagemErro(error.message);
+        console.error('❌ Erro ao atualizar produto:', error);
+        mostrarMensagemErro('Erro ao atualizar produto: ' + error.message);
         throw error;
     }
 }
@@ -248,6 +336,8 @@ function inicializarEventListeners() {
         const nome = elementos.inputNome.value.trim();
         const quantidade = elementos.inputQuantidade.value.trim();
         
+        console.log('📝 Dados do formulário:', { nome, quantidade });
+        
         // Validar formulário
         const validation = validarFormulario(nome, quantidade);
         if (!validation.isValid) {
@@ -276,12 +366,32 @@ function inicializarEventListeners() {
             console.error('Erro no formulário:', error);
         }
     });
+    
+    // Debug: Adicionar eventos de test para los campos
+    if (elementos.inputNome) {
+        elementos.inputNome.addEventListener('input', function(e) {
+            console.log('📝 Input nome:', e.target.value);
+        });
+        elementos.inputNome.addEventListener('focus', function() {
+            console.log('🎯 Nome field focused');
+        });
+    }
+    
+    if (elementos.inputQuantidade) {
+        elementos.inputQuantidade.addEventListener('input', function(e) {
+            console.log('🔢 Input quantidade:', e.target.value);
+        });
+        elementos.inputQuantidade.addEventListener('focus', function() {
+            console.log('🎯 Quantidade field focused');
+        });
+    }
 }
 
 // Inicialización de la aplicación
 async function inicializarApp() {
     try {
-        console.log('🔍 Modo detectado:', isElectronMode ? 'Electron (Build)' : 'Desenvolvimento (Fetch)');
+        // Detectar modo de ejecución
+        detectarModo();
         
         inicializarElementos();
         
