@@ -44,13 +44,17 @@
     "files": [
       "main.js",
       "preload.js",
-      "server.js",
       "index.html",
       "script.js",
       "styles.css",
       "db.json",
-      "node_modules/**/*",
       "package.json"
+    ],
+    "extraFiles": [
+      {
+        "from": "db.json",
+        "to": "db.json"
+      }
     ],
     "win": {
       "target": "portable"

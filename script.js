@@ -1,8 +1,9 @@
-// Configuração da aplicação
-const API_BASE = 'http://localhost:3000';
-
 // Estado da aplicação
 let indiceEditando = null;
+
+// Configuración para detectar el modo
+const isElectronMode = typeof window.electronAPI !== 'undefined';
+const API_BASE = 'http://localhost:3000';
 
 // Referências aos elementos DOM
 const elementos = {
@@ -22,14 +23,25 @@ function inicializarElementos() {
     elementos.formTitle = document.getElementById('form-title');
 }
 
-// Funções de API com tratamento de erros melhorado
+// Funções de API que funcionam en ambos modos
 async function obterProdutos() {
     try {
-        const res = await fetch(`${API_BASE}/produtos`);
-        if (!res.ok) {
-            throw new Error(`Erro HTTP: ${res.status}`);
+        if (isElectronMode) {
+            // Modo Electron (build)
+            const result = window.electronAPI.getProdutos();
+            if (result.success) {
+                return result.data;
+            } else {
+                throw new Error(result.error);
+            }
+        } else {
+            // Modo desarrollo (fetch)
+            const res = await fetch(`${API_BASE}/produtos`);
+            if (!res.ok) {
+                throw new Error(`Erro HTTP: ${res.status}`);
+            }
+            return await res.json();
         }
-        return await res.json();
     } catch (error) {
         console.error('Erro ao obter produtos:', error);
         mostrarMensagemErro('Erro ao carregar os produtos');
@@ -39,18 +51,29 @@ async function obterProdutos() {
 
 async function adicionarProduto(produto) {
     try {
-        const res = await fetch(`${API_BASE}/produtos`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(produto)
-        });
-        
-        if (!res.ok) {
-            const errorData = await res.json();
-            throw new Error(errorData.error || 'Erro ao criar produto');
+        if (isElectronMode) {
+            // Modo Electron (build)
+            const result = window.electronAPI.createProduto(produto);
+            if (result.success) {
+                return result.data;
+            } else {
+                throw new Error(result.error);
+            }
+        } else {
+            // Modo desarrollo (fetch)
+            const res = await fetch(`${API_BASE}/produtos`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(produto)
+            });
+            
+            if (!res.ok) {
+                const errorData = await res.json();
+                throw new Error(errorData.error || 'Erro ao criar produto');
+            }
+            
+            return await res.json();
         }
-        
-        return await res.json();
     } catch (error) {
         console.error('Erro ao adicionar produto:', error);
         mostrarMensagemErro(error.message);
@@ -60,15 +83,26 @@ async function adicionarProduto(produto) {
 
 async function removerProdutoAPI(id) {
     try {
-        const res = await fetch(`${API_BASE}/produtos/${id}`, { 
-            method: 'DELETE' 
-        });
-        
-        if (!res.ok) {
-            throw new Error('Erro ao excluir produto');
+        if (isElectronMode) {
+            // Modo Electron (build)
+            const result = window.electronAPI.deleteProduto(id);
+            if (result.success) {
+                return result.data;
+            } else {
+                throw new Error(result.error);
+            }
+        } else {
+            // Modo desarrollo (fetch)
+            const res = await fetch(`${API_BASE}/produtos/${id}`, { 
+                method: 'DELETE' 
+            });
+            
+            if (!res.ok) {
+                throw new Error('Erro ao excluir produto');
+            }
+            
+            return await res.json();
         }
-        
-        return await res.json();
     } catch (error) {
         console.error('Erro ao excluir produto:', error);
         mostrarMensagemErro('Erro ao excluir o produto');
@@ -78,18 +112,29 @@ async function removerProdutoAPI(id) {
 
 async function atualizarProduto(id, produto) {
     try {
-        const res = await fetch(`${API_BASE}/produtos/${id}`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(produto)
-        });
-        
-        if (!res.ok) {
-            const errorData = await res.json();
-            throw new Error(errorData.error || 'Erro ao atualizar produto');
+        if (isElectronMode) {
+            // Modo Electron (build)
+            const result = window.electronAPI.updateProduto(id, produto);
+            if (result.success) {
+                return result.data;
+            } else {
+                throw new Error(result.error);
+            }
+        } else {
+            // Modo desarrollo (fetch)
+            const res = await fetch(`${API_BASE}/produtos/${id}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(produto)
+            });
+            
+            if (!res.ok) {
+                const errorData = await res.json();
+                throw new Error(errorData.error || 'Erro ao atualizar produto');
+            }
+            
+            return await res.json();
         }
-        
-        return await res.json();
     } catch (error) {
         console.error('Erro ao atualizar produto:', error);
         mostrarMensagemErro(error.message);
@@ -145,7 +190,10 @@ async function editarProduto(id) {
 
 async function desenharTabela() {
     try {
+        console.log('📊 Iniciando carregamento dos produtos...');
         const produtos = await obterProdutos();
+        console.log('📦 Produtos carregados:', produtos.length);
+        
         elementos.tabelaProdutos.innerHTML = "";
         
         if (produtos.length === 0) {
@@ -165,6 +213,8 @@ async function desenharTabela() {
             `;
             elementos.tabelaProdutos.appendChild(tr);
         });
+        
+        console.log('✅ Tabela renderizada com sucesso');
     } catch (error) {
         console.error('Erro ao desenhar tabela:', error);
         elementos.tabelaProdutos.innerHTML = '<tr><td colspan="3" style="text-align: center; color: red;">Erro ao carregar produtos</td></tr>';
@@ -228,11 +278,26 @@ function inicializarEventListeners() {
     });
 }
 
-// Inicialização da aplicação
+// Inicialización de la aplicación
 async function inicializarApp() {
-    inicializarElementos();
-    inicializarEventListeners();
-    await desenharTabela();
+    try {
+        console.log('🔍 Modo detectado:', isElectronMode ? 'Electron (Build)' : 'Desenvolvimento (Fetch)');
+        
+        inicializarElementos();
+        
+        // Verificar que los elementos existen
+        if (!elementos.form || !elementos.tabelaProdutos) {
+            throw new Error('Elementos DOM não encontrados');
+        }
+        
+        inicializarEventListeners();
+        await desenharTabela();
+        
+        console.log('✅ Aplicação inicializada com sucesso');
+    } catch (error) {
+        console.error('❌ Erro ao inicializar aplicação:', error);
+        mostrarMensagemErro('Erro ao inicializar a aplicação: ' + error.message);
+    }
 }
 
 // Iniciar quando a página carrega
