@@ -2,6 +2,7 @@ const { app, BrowserWindow, ipcMain } = require('electron');
 const path = require('path');
 const { spawn } = require('child_process');
 const fs = require('fs');
+const os = require('os');
 
 let mainWindow;
 let serverProcess;
@@ -89,6 +90,12 @@ app.on('before-quit', () => {
     stopServer();
 });
 
+app.on('window-all-closed', () => {
+    if (process.platform !== 'darwin') {
+        app.quit();
+    }
+});
+
 // ========================
 // FUNCIONES DE BASE DE DATOS
 // ========================
@@ -96,25 +103,33 @@ app.on('before-quit', () => {
 // Obtener ruta de la base de datos
 function getDBPath() {
     if (isDev) {
+        // En desarrollo, usar la carpeta del proyecto
         return path.join(__dirname, 'db.json');
     }
     
-    // En build, buscar en diferentes ubicaciones
-    const possiblePaths = [
-        path.join(__dirname, 'db.json'),
-        path.join(process.resourcesPath, 'db.json'),
-        path.join(process.cwd(), 'db.json'),
-        path.join(path.dirname(process.execPath), 'db.json')
-    ];
+    // En build, usar una ubicación escribible persistente
+    const userDataPath = app.getPath('userData');
     
-    for (const dbPath of possiblePaths) {
-        if (fs.existsSync(dbPath)) {
-            return dbPath;
+    // Crear el directorio si no existe
+    if (!fs.existsSync(userDataPath)) {
+        fs.mkdirSync(userDataPath, { recursive: true });
+    }
+    
+    const dbPath = path.join(userDataPath, 'db.json');
+    
+    // Si es la primera vez, copiar db.json inicial si existe en el bundle
+    if (!fs.existsSync(dbPath)) {
+        const bundledDBPath = path.join(__dirname, 'db.json');
+        if (fs.existsSync(bundledDBPath)) {
+            try {
+                fs.copyFileSync(bundledDBPath, dbPath);
+            } catch (error) {
+                // Crear nuevo si no se puede copiar
+            }
         }
     }
     
-    // Si no existe, usar la primera ubicación y crear
-    return possiblePaths[0];
+    return dbPath;
 }
 
 const DB_PATH = getDBPath();
@@ -123,11 +138,16 @@ function readDB() {
     try {
         if (!fs.existsSync(DB_PATH)) {
             const initialData = { produtos: [], lastId: 0 };
-            fs.writeFileSync(DB_PATH, JSON.stringify(initialData, null, 2));
+            const success = writeDB(initialData);
+            if (!success) {
+                throw new Error('Não foi possível criar arquivo inicial');
+            }
             return initialData;
         }
+        
         const data = fs.readFileSync(DB_PATH, 'utf-8');
-        return JSON.parse(data);
+        const parsedData = JSON.parse(data);
+        return parsedData;
     } catch (error) {
         console.error('Erro ao ler o banco de dados:', error);
         return { produtos: [], lastId: 0 };
@@ -136,7 +156,14 @@ function readDB() {
 
 function writeDB(data) {
     try {
-        fs.writeFileSync(DB_PATH, JSON.stringify(data, null, 2));
+        // Asegurar que el directorio padre existe
+        const dir = path.dirname(DB_PATH);
+        if (!fs.existsSync(dir)) {
+            fs.mkdirSync(dir, { recursive: true });
+        }
+        
+        // Escribir archivo con formato legible
+        fs.writeFileSync(DB_PATH, JSON.stringify(data, null, 2), 'utf8');
         return true;
     } catch (error) {
         console.error('Erro ao escrever no banco de dados:', error);
