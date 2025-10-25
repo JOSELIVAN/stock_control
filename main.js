@@ -109,15 +109,12 @@ function getDBPath() {
     
     for (const dbPath of possiblePaths) {
         if (fs.existsSync(dbPath)) {
-            console.log('📁 DB encontrado en:', dbPath);
             return dbPath;
         }
     }
     
     // Si no existe, usar la primera ubicación y crear
-    const defaultPath = possiblePaths[0];
-    console.log('📁 Creando DB en:', defaultPath);
-    return defaultPath;
+    return possiblePaths[0];
 }
 
 const DB_PATH = getDBPath();
@@ -164,19 +161,16 @@ function validateProduct(produto) {
 // ========================
 
 ipcMain.handle('db:getProdutos', () => {
-    console.log('🔧 IPC: getProdutos chamado');
     try {
         const db = readDB();
-        console.log('📦 Produtos encontrados:', db.produtos.length);
         return { success: true, data: db.produtos };
     } catch (error) {
-        console.error('❌ Erro em getProdutos:', error);
+        console.error('Erro em getProdutos:', error);
         return { success: false, error: 'Erro ao obter produtos' };
     }
 });
 
 ipcMain.handle('db:createProduto', (event, produto) => {
-    console.log('🔧 IPC: createProduto chamado com:', produto);
     try {
         const validation = validateProduct(produto);
         if (!validation.isValid) {
@@ -195,19 +189,17 @@ ipcMain.handle('db:createProduto', (event, produto) => {
         const success = writeDB(db);
         
         if (success) {
-            console.log('✅ Produto criado:', novoProduto);
             return { success: true, data: novoProduto };
         } else {
             return { success: false, error: 'Erro ao salvar produto' };
         }
     } catch (error) {
-        console.error('❌ Erro em createProduto:', error);
+        console.error('Erro em createProduto:', error);
         return { success: false, error: 'Erro ao criar produto' };
     }
 });
 
 ipcMain.handle('db:updateProduto', (event, id, produto) => {
-    console.log('🔧 IPC: updateProduto chamado:', id, produto);
     try {
         const parsedId = parseInt(id, 10);
         if (isNaN(parsedId)) {
@@ -240,13 +232,12 @@ ipcMain.handle('db:updateProduto', (event, id, produto) => {
             return { success: false, error: 'Erro ao atualizar produto' };
         }
     } catch (error) {
-        console.error('❌ Erro em updateProduto:', error);
+        console.error('Erro em updateProduto:', error);
         return { success: false, error: 'Erro ao atualizar produto' };
     }
 });
 
 ipcMain.handle('db:deleteProduto', (event, id) => {
-    console.log('🔧 IPC: deleteProduto chamado:', id);
     try {
         const parsedId = parseInt(id, 10);
         if (isNaN(parsedId)) {
@@ -269,10 +260,7 @@ ipcMain.handle('db:deleteProduto', (event, id) => {
             return { success: false, error: 'Erro ao excluir produto' };
         }
     } catch (error) {
-        console.error('❌ Erro em deleteProduto:', error);
+        console.error('Erro em deleteProduto:', error);
         return { success: false, error: 'Erro ao excluir produto' };
     }
 });
-
-console.log('🚀 Handlers IPC registrados');
-console.log('📁 DB_PATH:', DB_PATH);
