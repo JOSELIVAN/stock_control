@@ -176,8 +176,9 @@ function validateProduct(produto) {
         return { isValid: false, message: 'Nome é obrigatório' };
     }
     
-    if (!produto.quantidade || isNaN(parseInt(produto.quantidade))) {
-        return { isValid: false, message: 'Quantidade deve ser um número válido' };
+    // Permitir 0, pero rechazar undefined, null, strings vacías y números negativos
+    if (produto.quantidade === undefined || produto.quantidade === null || produto.quantidade === '' || isNaN(parseInt(produto.quantidade)) || parseInt(produto.quantidade) < 0) {
+        return { isValid: false, message: 'Quantidade deve ser um número válido maior ou igual a 0' };
     }
     
     return { isValid: true };

@@ -32,17 +32,6 @@ function inicializarElementos() {
     elementos.inputQuantidade = document.getElementById('quantidade');
     elementos.tabelaProdutos = document.getElementById('tabela-produtos');
     elementos.formTitle = document.getElementById('form-title');
-    
-    // Asegurar que los campos estén habilitados
-    if (elementos.inputNome) {
-        elementos.inputNome.disabled = false;
-        elementos.inputNome.readOnly = false;
-    }
-    
-    if (elementos.inputQuantidade) {
-        elementos.inputQuantidade.disabled = false;
-        elementos.inputQuantidade.readOnly = false;
-    }
 }
 
 // Funções de API que funcionam en ambos modos
@@ -185,9 +174,90 @@ async function atualizarProduto(id, produto) {
 }
 
 // Funções de utilidade
+function mostrarNotificacao(titulo, mensagem, tipo = 'info', duracao = 5000) {
+    const container = document.getElementById('notification-container');
+    if (!container) return;
+    
+    const notification = document.createElement('div');
+    notification.className = `notification ${tipo}`;
+    
+    notification.innerHTML = `
+        <button class="notification-close" onclick="fecharNotificacao(this)">&times;</button>
+        <div class="notification-title">${titulo}</div>
+        <div class="notification-message">${mensagem}</div>
+    `;
+    
+    container.appendChild(notification);
+    
+    // Auto-remover após duração especificada
+    if (duracao > 0) {
+        setTimeout(() => {
+            fecharNotificacao(notification.querySelector('.notification-close'));
+        }, duracao);
+    }
+}
+
+function fecharNotificacao(closeBtn) {
+    const notification = closeBtn.parentElement;
+    notification.classList.add('removing');
+    setTimeout(() => {
+        if (notification.parentElement) {
+            notification.parentElement.removeChild(notification);
+        }
+    }, 300);
+}
+
 function mostrarMensagemErro(mensagem) {
-    // Alerta simples por enquanto, pode ser melhorado com toast notifications
-    alert(`Erro: ${mensagem}`);
+    mostrarNotificacao('Erro', mensagem, 'error', 7000);
+}
+
+function mostrarMensagemSucesso(mensagem) {
+    mostrarNotificacao('Sucesso', mensagem, 'success', 3000);
+}
+
+function mostrarConfirmacao(titulo, mensagem, onConfirm, onCancel = null) {
+    return new Promise((resolve) => {
+        const overlay = document.createElement('div');
+        overlay.className = 'modal-overlay';
+        
+        overlay.innerHTML = `
+            <div class="modal">
+                <div class="modal-header">${titulo}</div>
+                <div class="modal-body">${mensagem}</div>
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" data-action="cancel">Cancelar</button>
+                    <button class="btn btn-danger" data-action="confirm">Confirmar</button>
+                </div>
+            </div>
+        `;
+        
+        document.body.appendChild(overlay);
+        
+        // Event listeners para os botões
+        overlay.addEventListener('click', (e) => {
+            if (e.target === overlay || e.target.dataset.action) {
+                const confirmed = e.target.dataset.action === 'confirm';
+                
+                // Remover modal
+                overlay.style.animation = 'fadeOut 0.2s ease';
+                setTimeout(() => {
+                    if (overlay.parentElement) {
+                        overlay.parentElement.removeChild(overlay);
+                    }
+                }, 200);
+                
+                // Executar callbacks
+                if (confirmed && onConfirm) {
+                    onConfirm();
+                }
+                if (!confirmed && onCancel) {
+                    onCancel();
+                }
+                
+                resolve(confirmed);
+            }
+        });
+    });
 }
 
 function validarFormulario(nome, quantidade) {
@@ -259,22 +329,25 @@ async function desenharTabela() {
 }
 
 async function excluirProduto(id) {
-    if (!confirm('Tem certeza de que deseja excluir este produto?')) {
-        return;
-    }
-    
-    try {
-        await removerProdutoAPI(id);
-        
-        // Se estava editando esse item, cancela edição
-        if (indiceEditando === id) {
-            limparFormulario();
+    mostrarConfirmacao(
+        'Confirmar Exclusão',
+        'Tem certeza de que deseja excluir este produto? Esta ação não pode ser desfeita.',
+        async () => {
+            try {
+                await removerProdutoAPI(id);
+                
+                // Se estava editando esse item, cancela edição
+                if (indiceEditando === id) {
+                    limparFormulario();
+                }
+                
+                await desenharTabela();
+                mostrarMensagemSucesso('Produto excluído com sucesso!');
+            } catch (error) {
+                console.error('Erro ao excluir produto:', error);
+            }
         }
-        
-        await desenharTabela();
-    } catch (error) {
-        console.error('Erro ao excluir produto:', error);
-    }
+    );
 }
 
 // Event Listeners e inicialização
@@ -301,9 +374,11 @@ function inicializarEventListeners() {
             if (indiceEditando !== null) {
                 // Atualizar produto existente
                 await atualizarProduto(indiceEditando, dadosProduto);
+                mostrarMensagemSucesso('Produto atualizado com sucesso!');
             } else {
                 // Adicionar novo produto
                 await adicionarProduto(dadosProduto);
+                mostrarMensagemSucesso('Produto adicionado com sucesso!');
             }
             
             await desenharTabela();
