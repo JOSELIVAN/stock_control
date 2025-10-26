@@ -1,20 +1,20 @@
 {
   "produtos": [
     {
+      "id": 3,
       "nome": "ghdf",
-      "quantidade": "4",
-      "id": 3
+      "quantidade": 8
     },
     {
-      "nome": "fdf",
-      "quantidade": "4",
-      "id": 4
+      "id": 5,
+      "nome": "otro",
+      "quantidade": 6
     },
     {
-      "nome": "dffg",
-      "quantidade": "67",
-      "id": 5
+      "nome": "test",
+      "quantidade": 2,
+      "id": 8
     }
   ],
-  "lastId": 5
+  "lastId": 9
 }

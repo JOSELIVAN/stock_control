@@ -2,25 +2,74 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8" />
-  <title>Estoque</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Sistema de controle de estoque simples e eficiente" />
+  <meta name="author" content="Fernando Hidalgo Rosabal" />
+  <title>Sistema de Estoque</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <h1>Estoque</h1>
+  <header>
+    <h1>📦 Sistema de Estoque</h1>
+  </header>
 
-  <form id="form-produto">
-    <input id="nome" placeholder="Nome" required />
-    <input id="quantidade" placeholder="Quantidade" required />
-    <button type="submit">Salvar</button>
-    <button type="reset">Limpar</button>
-  </form>
+  <main>
+    <section class="form-section">
+      <h2 id="form-title">Adicionar Produto</h2>
+      <form id="form-produto" autocomplete="off">
+        <div class="input-row">
+          <div class="input-group">
+            <label for="nome">Nome do Produto:</label>
+            <input 
+              id="nome" 
+              type="text" 
+              placeholder="Digite o nome do produto" 
+              required 
+              maxlength="100"
+            />
+          </div>
+          
+          <div class="input-group">
+            <label for="quantidade">Quantidade:</label>
+            <input 
+              id="quantidade" 
+              type="number" 
+              placeholder="Digite a quantidade" 
+              required 
+              min="0"
+              max="999999"
+            />
+          </div>
+        </div>
+        
+        <div class="button-group">
+          <button type="submit" class="btn-success">💾 Salvar</button>
+          <button type="reset" class="btn-secondary">🧹 Limpar</button>
+        </div>
+      </form>
+    </section>
 
-  <table border="1">
-    <thead>
-      <tr><th>Nome</th><th>Quantidade</th><th>Ações</th></tr>
-    </thead>
-    <tbody id="tabela-produtos"></tbody>
-  </table>
+    <section class="table-section">
+      <h2>Lista de Produtos</h2>
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th>Nome do Produto</th>
+              <th>Quantidade</th>
+              <th>Ações</th>
+            </tr>
+          </thead>
+          <tbody id="tabela-produtos">
+            <!-- Produtos serão inseridos aqui dinamicamente -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- Container para notificações -->
+  <div id="notification-container" class="notification-container"></div>
 
   <script src="script.js"></script>
 </body>

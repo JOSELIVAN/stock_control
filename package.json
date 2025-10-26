@@ -1,16 +1,63 @@
 {
-  "name": "estoque",
+  "name": "stock-control-system",
   "version": "1.0.0",
-  "description": "",
-  "main": "script.js",
+  "description": "Sistema de controle de estoque simples e eficiente com interface web e API REST",
+  "main": "main.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "start": "node server.js"
+    "start": "node server.js",
+    "dev": "nodemon server.js",
+    "electron": "electron .",
+    "build-win": "electron-builder --win",
+    "test": "echo \"Error: no test specified\" && exit 1"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "keywords": [
+    "stock",
+    "inventory",
+    "control",
+    "express",
+    "rest-api",
+    "web-app"
+  ],
+  "author": "JOSELIVAN",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/JOSELIVAN/stock_control.git"
+  },
   "dependencies": {
     "express": "^5.1.0"
+  },
+  "devDependencies": {
+    "electron": "^38.4.0",
+    "electron-builder": "^26.0.12",
+    "nodemon": "^3.0.1"
+  },
+  "engines": {
+    "node": ">=14.0.0"
+  },
+  "build": {
+    "appId": "com.joselivan.stock-control",
+    "productName": "Sistema de Estoque",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "index.html",
+      "script.js",
+      "styles.css",
+      "db.json",
+      "package.json"
+    ],
+    "extraFiles": [
+      {
+        "from": "db.json",
+        "to": "db.json"
+      }
+    ],
+    "win": {
+      "target": "portable"
+    }
   }
 }
